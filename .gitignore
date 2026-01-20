@@ -1,0 +1,59 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv/
+.venv/
+env/
+.env
+*.egg-info/
+dist/
+build/
+*.egg
+
+# Flask / Celery
+instance/
+*.log
+celerybeat-schedule
+celerybeat.pid
+
+# 대용량 산출물 (절대 커밋 금지)
+storage/
+output/
+outputs/
+source/
+original/
+work/
+uploads/
+downloads/
+*.wav
+*.mp3
+*.flac
+*.m4a
+*.ogg
+*.zip
+
+# Redis
+dump.rdb
+
+# 테스트
+.pytest_cache/
+.coverage
+htmlcov/
+.tox/
+
+# IDE / Editor
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Demucs 모델 캐시 (선택적)
+# pretrained_models/
