@@ -1,16 +1,5 @@
-# Core dependencies
 demucs>=4.0.0
-celery>=5.3.0
-redis>=5.0.0
-
-# Audio processing
+torchcodec
 numpy>=1.24.0
 scipy>=1.10.0
 soundfile>=0.12.0
-pydub>=0.25.0
-
-# MCP protocol
-mcp>=1.0.0
-
-# Utilities
-python-dotenv>=1.0.0
