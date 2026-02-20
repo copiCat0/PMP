@@ -27,10 +27,10 @@ DEMUCS_DEVICE = os.getenv("DEMUCS_DEVICE", "cpu")  # or "cuda"
 # Output stems
 STEM_NAMES = ["vocals", "drums", "bass", "other"]
 
-# RM (Remaining Music) tracks configuration
-RM_TRACKS = {
-    "MR_vocals": ["drums", "bass", "other"],      # Everything except vocals
-    "MR_drums": ["vocals", "bass", "other"],       # Everything except drums
-    "MR_bass": ["vocals", "drums", "other"],       # Everything except bass
-    "MR_other": ["vocals", "drums", "bass"],       # Everything except other
+# MR (Minus/Remove) tracks configuration
+MR_TRACKS = {
+    "no-vocals": ["drums", "bass", "other"],      # Everything except vocals (MR/반주)
+    "no-drums": ["vocals", "bass", "other"],       # Everything except drums
+    "no-bass": ["vocals", "drums", "other"],       # Everything except bass
+    "no-other": ["vocals", "drums", "bass"],       # Everything except other
 }
