@@ -10,6 +10,8 @@ Usage:
     python pmp.py --force      Re-process all songs (even already done)
 """
 
+from __future__ import annotations
+
 import argparse
 import shutil
 import sys

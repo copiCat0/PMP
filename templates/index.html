@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PMP</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+        }
+      }
+    }
+  </script>
+  <style>
+    [x-cloak] { display: none !important; }
+    @keyframes pulse-dot {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.4; }
+    }
+    .pulse-dot { animation: pulse-dot 1.5s ease-in-out infinite; }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body class="bg-[#FAFAFA] text-gray-900 min-h-screen" x-data="pmpApp()" x-init="init()">
+
+  <!-- Header -->
+  <header class="sticky top-0 z-30 bg-white border-b border-gray-200">
+    <div class="max-w-3xl mx-auto px-4 h-14 flex items-center justify-between">
+      <span class="text-base font-semibold tracking-tight">PMP</span>
+      <span class="text-xs text-gray-400">Production Music Platform</span>
+    </div>
+  </header>
+
+  <main class="max-w-3xl mx-auto px-4 py-8">
+
+    <!-- Upload Zone -->
+    <div
+      class="border border-dashed rounded-lg p-8 text-center transition-colors cursor-pointer"
+      :class="dragover ? 'border-gray-900 bg-gray-50' : 'border-gray-300 bg-white'"
+      @dragover.prevent="dragover = true"
+      @dragleave.prevent="dragover = false"
+      @drop.prevent="handleDrop($event)"
+      @click="$refs.fileInput.click()"
+    >
+      <input
+        type="file"
+        x-ref="fileInput"
+        class="hidden"
+        multiple
+        accept=".mp3,.wav,.flac,.ogg,.m4a,.aac"
+        @change="handleFiles($event.target.files); $event.target.value = ''"
+      >
+      <div class="flex flex-col items-center gap-2">
+        <!-- Upload icon (Lucide) -->
+        <svg class="w-6 h-6 text-gray-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M12 16.5V9.75m0 0l3 3m-3-3l-3 3M6.75 19.5a4.5 4.5 0 01-1.41-8.775 5.25 5.25 0 0110.338-2.32 3.75 3.75 0 013.572 5.345A3.75 3.75 0 0117.25 19.5H6.75z"/></svg>
+        <p class="text-sm text-gray-500">Drop audio files here or click to browse</p>
+        <p class="text-xs text-gray-400">MP3, WAV, FLAC, OGG, M4A, AAC</p>
+      </div>
+    </div>
+
+    <!-- Upload errors -->
+    <template x-if="uploadErrors.length > 0">
+      <div class="mt-3 space-y-1">
+        <template x-for="(err, i) in uploadErrors" :key="i">
+          <div class="flex items-center gap-2 text-xs text-red-600 bg-red-50 border border-red-200 rounded px-3 py-1.5">
+            <svg class="w-3.5 h-3.5 shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+            <span x-text="err"></span>
+          </div>
+        </template>
+      </div>
+    </template>
+
+    <!-- Library Section -->
+    <div class="mt-8" x-show="songs.length > 0" x-cloak>
+      <div class="flex items-center justify-between mb-4">
+        <div class="flex items-baseline gap-2">
+          <h2 class="text-sm font-semibold text-gray-900">Library</h2>
+          <span class="text-xs text-gray-400 tabular-nums" x-text="songs.length + ' song' + (songs.length !== 1 ? 's' : '')"></span>
+        </div>
+        <button
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-gray-900 rounded hover:bg-gray-800 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+          @click="processAll()"
+          :disabled="!hasPending"
+        >
+          Process All
+          <svg class="w-3.5 h-3.5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3"/></svg>
+        </button>
+      </div>
+
+      <!-- Song Cards -->
+      <div class="space-y-2">
+        <template x-for="song in songs" :key="song.name">
+          <div class="bg-white border border-gray-200 rounded-lg overflow-hidden">
+            <!-- Card Header -->
+            <div
+              class="flex items-center justify-between px-4 py-3 cursor-pointer select-none"
+              :class="song.status === 'done' ? 'hover:bg-gray-50' : ''"
+              @click="song.status === 'done' && toggleExpand(song.name)"
+            >
+              <div class="flex-1 min-w-0">
+                <div class="flex items-center gap-2.5">
+                  <!-- Expand chevron (done only) -->
+                  <template x-if="song.status === 'done'">
+                    <svg
+                      class="w-4 h-4 text-gray-400 shrink-0 transition-transform duration-200"
+                      :class="expanded[song.name] ? 'rotate-90' : ''"
+                      xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"
+                    ><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5"/></svg>
+                  </template>
+                  <template x-if="song.status !== 'done'">
+                    <div class="w-4 shrink-0"></div>
+                  </template>
+                  <div class="min-w-0">
+                    <p class="text-sm font-medium text-gray-900 truncate" x-text="song.name"></p>
+                    <p class="text-xs text-gray-400 truncate tabular-nums">
+                      <span x-text="song.source_file"></span>
+                      <span class="mx-1">&middot;</span>
+                      <span x-text="song.source_size_fmt"></span>
+                      <template x-if="song.status === 'done' && song.output_size_fmt">
+                        <span>
+                          <span class="mx-1">&middot;</span>
+                          <span x-text="song.output_size_fmt + ' output'"></span>
+                        </span>
+                      </template>
+                    </p>
+                  </div>
+                </div>
+              </div>
+              <div class="flex items-center gap-3 ml-3 shrink-0">
+                <!-- Status indicator -->
+                <div class="flex items-center gap-1.5">
+                  <!-- Pending -->
+                  <template x-if="song.status === 'pending'">
+                    <div class="flex items-center gap-1.5">
+                      <span class="w-2 h-2 rounded-full bg-gray-300"></span>
+                      <span class="text-xs text-gray-400">Ready</span>
+                    </div>
+                  </template>
+                  <!-- Queued -->
+                  <template x-if="song.status === 'queued'">
+                    <div class="flex items-center gap-1.5">
+                      <span class="w-2 h-2 rounded-full bg-gray-400"></span>
+                      <span class="text-xs text-gray-500">Queued</span>
+                    </div>
+                  </template>
+                  <!-- Processing -->
+                  <template x-if="song.status === 'processing'">
+                    <div class="flex items-center gap-1.5">
+                      <span class="w-2 h-2 rounded-full bg-amber-500 pulse-dot"></span>
+                      <span class="text-xs text-amber-600">Processing...</span>
+                    </div>
+                  </template>
+                  <!-- Done -->
+                  <template x-if="song.status === 'done'">
+                    <div class="flex items-center gap-1.5">
+                      <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                      <span class="text-xs text-emerald-600">Processed</span>
+                    </div>
+                  </template>
+                  <!-- Error -->
+                  <template x-if="song.status === 'error'">
+                    <div class="flex items-center gap-1.5" :title="song.error || ''">
+                      <span class="w-2 h-2 rounded-full bg-red-500"></span>
+                      <span class="text-xs text-red-600 max-w-[120px] truncate" x-text="song.error || 'Error'"></span>
+                    </div>
+                  </template>
+                </div>
+
+                <!-- Action buttons -->
+                <template x-if="song.status === 'pending'">
+                  <button
+                    class="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-white bg-gray-900 rounded hover:bg-gray-800 transition-colors"
+                    @click.stop="processSong(song.name)"
+                  >
+                    Process
+                    <svg class="w-3 h-3" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3"/></svg>
+                  </button>
+                </template>
+                <template x-if="song.status === 'error'">
+                  <button
+                    class="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-white bg-gray-900 rounded hover:bg-gray-800 transition-colors"
+                    @click.stop="processSong(song.name)"
+                  >
+                    Retry
+                    <svg class="w-3 h-3" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3"/></svg>
+                  </button>
+                </template>
+              </div>
+            </div>
+
+            <!-- Expanded content (done songs only) -->
+            <template x-if="song.status === 'done' && expanded[song.name]">
+              <div class="border-t border-gray-200 px-4 py-4">
+                <div class="grid grid-cols-2 gap-x-6 gap-y-0">
+                  <!-- Stems column -->
+                  <div>
+                    <p class="text-xs font-medium text-gray-500 uppercase tracking-wide mb-2">Stems</p>
+                    <div class="space-y-1">
+                      <template x-for="f in (song.files || []).filter(f => f.type === 'stem')" :key="f.path">
+                        <a
+                          :href="'/api/download/' + song.name + '/' + f.path"
+                          class="flex items-center justify-between py-1.5 px-2 -mx-2 rounded hover:bg-gray-50 group transition-colors"
+                        >
+                          <span class="text-sm text-gray-700" x-text="f.name"></span>
+                          <span class="flex items-center gap-1.5 text-xs text-gray-400 tabular-nums">
+                            <span x-text="f.size_fmt"></span>
+                            <svg class="w-3.5 h-3.5 text-indigo-500 opacity-0 group-hover:opacity-100 transition-opacity" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"/></svg>
+                          </span>
+                        </a>
+                      </template>
+                    </div>
+                  </div>
+                  <!-- MR column -->
+                  <div>
+                    <p class="text-xs font-medium text-gray-500 uppercase tracking-wide mb-2">MR Tracks</p>
+                    <div class="space-y-1">
+                      <template x-for="f in (song.files || []).filter(f => f.type === 'mr')" :key="f.path">
+                        <a
+                          :href="'/api/download/' + song.name + '/' + f.path"
+                          class="flex items-center justify-between py-1.5 px-2 -mx-2 rounded hover:bg-gray-50 group transition-colors"
+                        >
+                          <span class="text-sm text-gray-700" x-text="f.name"></span>
+                          <span class="flex items-center gap-1.5 text-xs text-gray-400 tabular-nums">
+                            <span x-text="f.size_fmt"></span>
+                            <svg class="w-3.5 h-3.5 text-indigo-500 opacity-0 group-hover:opacity-100 transition-opacity" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"/></svg>
+                          </span>
+                        </a>
+                      </template>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Footer actions -->
+                <div class="flex items-center justify-between mt-4 pt-3 border-t border-gray-100">
+                  <a
+                    :href="'/api/download-zip/' + song.name"
+                    class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-indigo-600 bg-indigo-50 rounded hover:bg-indigo-100 transition-colors"
+                  >
+                    <svg class="w-3.5 h-3.5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M20.25 7.5l-.625 10.632a2.25 2.25 0 01-2.247 2.118H6.622a2.25 2.25 0 01-2.247-2.118L3.75 7.5m8.25 3v6.75m0 0l-3-3m3 3l3-3M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125z"/></svg>
+                    Download ZIP
+                  </a>
+                  <!-- Overflow menu -->
+                  <div class="relative" x-data="{ open: false }">
+                    <button
+                      class="p-1.5 text-gray-400 hover:text-gray-600 rounded hover:bg-gray-100 transition-colors"
+                      @click.stop="open = !open"
+                    >
+                      <svg class="w-4 h-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></svg>
+                    </button>
+                    <div
+                      x-show="open"
+                      @click.outside="open = false"
+                      x-cloak
+                      class="absolute right-0 mt-1 w-40 bg-white border border-gray-200 rounded-md shadow-sm z-10 py-1"
+                    >
+                      <button
+                        class="w-full text-left px-3 py-1.5 text-xs text-gray-700 hover:bg-gray-50 flex items-center gap-2"
+                        @click="open = false; processSong(song.name, true)"
+                      >
+                        <svg class="w-3.5 h-3.5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182"/></svg>
+                        Reprocess
+                      </button>
+                      <button
+                        class="w-full text-left px-3 py-1.5 text-xs text-red-600 hover:bg-red-50 flex items-center gap-2"
+                        @click="open = false; deleteSong(song.name)"
+                      >
+                        <svg class="w-3.5 h-3.5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0"/></svg>
+                        Delete outputs
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </template>
+          </div>
+        </template>
+      </div>
+    </div>
+
+    <!-- Empty state -->
+    <div class="mt-16 text-center" x-show="songs.length === 0 && !loading" x-cloak>
+      <p class="text-sm text-gray-400">No songs yet. Upload audio files to get started.</p>
+    </div>
+
+  </main>
+
+  <script>
+    function pmpApp() {
+      return {
+        songs: [],
+        expanded: {},
+        dragover: false,
+        uploadErrors: [],
+        loading: true,
+        pollTimer: null,
+
+        get hasPending() {
+          return this.songs.some(s => s.status === 'pending' || s.status === 'error');
+        },
+
+        get hasActive() {
+          return this.songs.some(s => s.status === 'queued' || s.status === 'processing');
+        },
+
+        async init() {
+          await this.fetchSongs();
+          this.loading = false;
+          this.startPolling();
+        },
+
+        startPolling() {
+          if (this.pollTimer) clearInterval(this.pollTimer);
+          this.pollTimer = setInterval(() => this.fetchSongs(), this.hasActive ? 2000 : 5000);
+        },
+
+        async fetchSongs() {
+          try {
+            const resp = await fetch('/api/songs');
+            const data = await resp.json();
+            this.songs = data.songs;
+            // Adjust polling interval
+            this.startPolling();
+          } catch (e) {
+            // silent retry
+          }
+        },
+
+        toggleExpand(name) {
+          this.expanded[name] = !this.expanded[name];
+        },
+
+        handleDrop(e) {
+          this.dragover = false;
+          const files = e.dataTransfer.files;
+          if (files.length) this.uploadFiles(files);
+        },
+
+        handleFiles(files) {
+          if (files.length) this.uploadFiles(files);
+        },
+
+        async uploadFiles(files) {
+          this.uploadErrors = [];
+          const fd = new FormData();
+          for (const f of files) fd.append('files', f);
+
+          try {
+            const resp = await fetch('/api/upload', { method: 'POST', body: fd });
+            const data = await resp.json();
+            if (data.errors && data.errors.length) {
+              this.uploadErrors = data.errors;
+            }
+            await this.fetchSongs();
+          } catch (e) {
+            this.uploadErrors = ['Upload failed. Please try again.'];
+          }
+        },
+
+        async processSong(name, force = false) {
+          try {
+            await fetch('/api/process/' + encodeURIComponent(name), {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ force }),
+            });
+            await this.fetchSongs();
+          } catch (e) {
+            // silent
+          }
+        },
+
+        async processAll() {
+          try {
+            await fetch('/api/process-all', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ force: false }),
+            });
+            await this.fetchSongs();
+          } catch (e) {
+            // silent
+          }
+        },
+
+        async deleteSong(name) {
+          try {
+            await fetch('/api/songs/' + encodeURIComponent(name), { method: 'DELETE' });
+            delete this.expanded[name];
+            await this.fetchSongs();
+          } catch (e) {
+            // silent
+          }
+        },
+      };
+    }
+  </script>
+</body>
+</html>
