@@ -7,6 +7,7 @@ Usage:
     python pmp.py status       Show processing status
     python pmp.py clean [SONG] Delete output folder(s)
     python pmp.py export [SONG] Create ZIP archive(s)
+    python pmp.py tab SONG     Transcribe bass stem to TAB
     python pmp.py --force      Re-process all songs (even already done)
 """
 
@@ -268,6 +269,59 @@ def cmd_export(song: str | None, output_path: str | None) -> None:
             print(f"\nExported {exported} songs.")
 
 
+def cmd_tab(song: str, force: bool = False, polyphonic: bool = False) -> None:
+    """Transcribe stems/bass.wav to bass TAB."""
+    output_dir = config.OUTPUT_DIR / song
+    bass_wav = output_dir / "stems" / "bass.wav"
+    if not bass_wav.exists():
+        print(f"Bass stem not found: {bass_wav}")
+        print(f"Run 'python pmp.py process' first to generate stems.")
+        sys.exit(1)
+
+    tab_path = output_dir / "bass.tab.txt"
+    midi_path = output_dir / "bass.mid"
+    notes_path = output_dir / "bass.notes.txt"
+
+    if not force and tab_path.exists():
+        print(f"Already transcribed: {tab_path}. Use --force to re-run.")
+        return
+
+    print(f"=== PMP: Transcribing {song}/stems/bass.wav ===\n")
+    print("  Loading basic-pitch model and running inference...", flush=True)
+    from lib.transcribe import collapse_to_monophonic, transcribe
+    from lib.tab import assign_positions, render_note_list, render_tab
+
+    raw_notes = transcribe(bass_wav, midi_out=midi_path)
+    print(f"  Detected {len(raw_notes)} raw notes", flush=True)
+
+    if polyphonic:
+        notes = raw_notes
+    else:
+        notes = collapse_to_monophonic(raw_notes)
+        print(f"  Collapsed to monophonic: {len(notes)} notes "
+              f"(removed {len(raw_notes) - len(notes)} simultaneous/harmonic)", flush=True)
+
+    if not notes:
+        print("  No notes detected.")
+        return
+
+    positions = assign_positions(notes)
+    in_range = sum(1 for p in positions if p is not None)
+    out_of_range = len(positions) - in_range
+    print(f"  Mapped to fretboard: {in_range} notes ({out_of_range} out of range)", flush=True)
+
+    tab_text = render_tab(notes, positions)
+    note_table = render_note_list(notes, positions)
+
+    tab_path.write_text(tab_text, encoding="utf-8")
+    notes_path.write_text(note_table, encoding="utf-8")
+
+    print(f"\n  bass.mid          ({midi_path.stat().st_size:,} bytes)")
+    print(f"  bass.tab.txt      ({tab_path.stat().st_size:,} bytes)")
+    print(f"  bass.notes.txt    ({notes_path.stat().st_size:,} bytes)")
+    print("\n=== Done! ===")
+
+
 def _export_song(song_name: str, output_path: str | None) -> None:
     """Create ZIP archive for a single song."""
     output_dir = config.OUTPUT_DIR / song_name
@@ -316,6 +370,13 @@ def main():
     p_export.add_argument("song", nargs="?", help="Song output name (omit for all)")
     p_export.add_argument("-o", "--output", help="Output directory for ZIP file(s)")
 
+    p_tab = sub.add_parser("tab", help="Transcribe bass stem to TAB")
+    p_tab.add_argument("song", help="Song output name (folder under outputs/)")
+    p_tab.add_argument(
+        "--polyphonic", action="store_true",
+        help="Keep all detected notes (default: collapse simultaneous notes for cleaner bass line)",
+    )
+
     args = parser.parse_args()
 
     if args.command == "status":
@@ -326,6 +387,8 @@ def main():
         cmd_clean(args.song, include_zip=args.zip)
     elif args.command == "export":
         cmd_export(args.song, output_path=args.output)
+    elif args.command == "tab":
+        cmd_tab(args.song, force=args.force, polyphonic=args.polyphonic)
     else:
         cmd_process_all(force=args.force)
 

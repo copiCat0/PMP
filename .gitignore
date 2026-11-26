@@ -33,7 +33,36 @@ downloads/
 *.flac
 *.m4a
 *.ogg
+*.aac
+*.opus
+*.aif
+*.aiff
+*.wma
+*.mp4
+*.mov
+*.webm
+*.mkv
 *.zip
+
+# 곡에서 뽑은 채보·악보 (저작권)
+*.mid
+*.midi
+*.tab.txt
+*.notes.txt
+*.pdf
+*.musicxml
+*.gp
+*.gp3
+*.gp4
+*.gp5
+*.gpx
+
+# 로그인 쿠키
+cookie*.txt
+cookies*.txt
+
+# 개인 로컬 설정
+.claude/
 
 # Redis
 dump.rdb
